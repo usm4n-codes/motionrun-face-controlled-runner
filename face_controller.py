@@ -38,17 +38,15 @@ PRINT_OUTPUTS = False
 
 def create_detector_options(mp):
     return mp.tasks.vision.FaceLandmarkerOptions(
-    base_options=mp.tasks.BaseOptions(
-        model_asset_path=str(MODEL_PATH)
-    ),
-    running_mode=mp.tasks.vision.RunningMode.VIDEO,
-    num_faces=1,
-    min_face_detection_confidence=0.5,
-    min_face_presence_confidence=0.5,
-    min_tracking_confidence=0.5,
-    output_face_blendshapes=False,
-    output_facial_transformation_matrixes=True
-)
+        base_options=mp.tasks.BaseOptions(model_asset_path=str(MODEL_PATH)),
+        running_mode=mp.tasks.vision.RunningMode.VIDEO,
+        num_faces=1,
+        min_face_detection_confidence=0.5,
+        min_face_presence_confidence=0.5,
+        min_tracking_confidence=0.5,
+        output_face_blendshapes=False,
+        output_facial_transformation_matrixes=True
+    )
 
 
 # ==========================================
@@ -141,6 +139,42 @@ class NeutralCalibration:
         return np.median(samples, axis=0)
 
 
+class HeadPoseTracker:
+    """Reusable processing built from the standalone controller's pose primitives."""
+
+    def __init__(self, sensitivity=1.0):
+        self.sensitivity = sensitivity
+        self.reset()
+
+    def reset(self):
+        self.neutral = None
+        self.calibration = NeutralCalibration()
+        self.smoothed = np.zeros(2)
+        self.last_time = None
+        self.direction = "CALIBRATING"
+
+    def update(self, matrix, now):
+        angles = get_head_angles(matrix) if matrix is not None else None
+        if angles is None or not np.all(np.isfinite(angles)):
+            self.direction = "NO FACE"
+            self.smoothed = np.zeros(2)
+            self.last_time = None
+            if self.neutral is None:
+                self.calibration = NeutralCalibration()
+        elif self.neutral is None:
+            self.direction = "CALIBRATING"
+            self.neutral = self.calibration.add(angles, now)
+            if self.neutral is not None:
+                self.direction = "NEUTRAL"
+                self.last_time = now
+        else:
+            elapsed = now - self.last_time if self.last_time is not None else 1 / 30
+            self.smoothed = smooth_angles(relative_angles(angles, self.neutral), self.smoothed, elapsed)
+            self.last_time = now
+            self.direction = detect_direction(*self.smoothed, self.direction, self.sensitivity)
+        return self.direction, self.smoothed.copy()
+
+
 # ==========================================
 # 5. START WEBCAM
 # ==========================================
@@ -165,16 +199,13 @@ def main():
         cap.release()
         return
 
-    neutral = None
-    smoothed = np.zeros(2)
-    calibration = NeutralCalibration()
+    tracker = HeadPoseTracker()
     sensitivity = 1.0
 
     direction = "NEUTRAL"
 
     timestamps = deque()
     last_timestamp = -1
-    last_pose_time = None
 
     print("MotionRun Face Controller Started")
     print("Look straight for calibration.")
@@ -220,61 +251,12 @@ def main():
                     time.perf_counter() - start
                 ) * 1000
 
-                yaw = 0.0
-                pitch = 0.0
-
-                # ==================================
-                # 6. PROCESS FACE
-                # ==================================
-
-                if result.facial_transformation_matrixes:
-
-                    matrix = (
-                        result.facial_transformation_matrixes[0]
-                    )
-
-                    angles = get_head_angles(matrix)
-                    pose_time = time.perf_counter()
-
-                    # Only accept a steady, recent set of valid samples.
-                    if not np.all(np.isfinite(angles)):
-                        direction = "NO FACE"
-                        smoothed = np.zeros(2)
-                        calibration = NeutralCalibration()
-                        last_pose_time = None
-                    elif neutral is None:
-                        direction = "CALIBRATING"
-                        neutral = calibration.add(angles, time.perf_counter())
-                        if neutral is not None:
-                            smoothed = np.zeros(2)
-                            direction = "NEUTRAL"
-                            last_pose_time = pose_time
-
-                    else:
-
-                        # Remove neutral head position
-                        # Wrap at +/-180 so an angle boundary cannot cause a jump.
-                        relative = relative_angles(angles, neutral)
-
-                        # Reduce noisy predictions
-                        elapsed = pose_time - last_pose_time if last_pose_time is not None else 1 / 30
-                        smoothed = smooth_angles(relative, smoothed, elapsed)
-                        last_pose_time = pose_time
-
-                        yaw, pitch = smoothed
-
-                        direction = detect_direction(
-                            yaw, pitch, direction, sensitivity
-                        )
-
-                else:
-
-                    direction = "NO FACE"
-                    smoothed = np.zeros(2)
-                    last_pose_time = None
-
-                    if neutral is None:
-                        calibration = NeutralCalibration()
+                matrices = result.facial_transformation_matrixes
+                direction, smoothed = tracker.update(
+                    matrices[0] if matrices else None, time.perf_counter()
+                )
+                yaw, pitch = smoothed
+                neutral, calibration = tracker.neutral, tracker.calibration
 
                 # ==================================
                 # 7. CALCULATE OUTPUT RATE
@@ -375,17 +357,15 @@ def main():
                 key = cv2.waitKey(1) & 0xFF
 
                 if key in (ord("c"), ord("C")):
-                    neutral = None
-                    calibration = NeutralCalibration()
-                    smoothed = np.zeros(2)
+                    tracker.reset()
                     direction = "CALIBRATING"
-                    last_pose_time = None
                     print("Recalibrating. Look straight.")
 
                 elif key in (ord("+"), ord("="), ord("-"), ord("_")):
                     step = -0.1 if key in (ord("+"), ord("=")) else 0.1
                     sensitivity = round(float(np.clip(sensitivity + step, 0.5, 2.0)), 1)
-                    direction = "NEUTRAL"
+                    tracker.sensitivity = sensitivity
+                    tracker.direction = "NEUTRAL"
 
                 elif key in (ord("q"), ord("Q")):
                     break

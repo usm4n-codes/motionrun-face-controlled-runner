@@ -3,7 +3,7 @@ import unittest
 import numpy as np
 
 from face_controller import (
-    NeutralCalibration, detect_direction, get_head_angles,
+    HeadPoseTracker, NeutralCalibration, detect_direction, get_head_angles,
     relative_angles, smooth_angles,
 )
 
@@ -42,6 +42,24 @@ class DirectionTests(unittest.TestCase):
 
 
 class PoseTests(unittest.TestCase):
+    def test_tracker_calibrates_classifies_and_recovers_from_lost_face(self):
+        tracker = HeadPoseTracker()
+        for i in range(60):
+            tracker.update(np.eye(4), i / 30)
+        self.assertEqual(tracker.direction, "NEUTRAL")
+        turn = np.eye(4)
+        angle = np.radians(-18)
+        turn[0, 2], turn[2, 2] = np.sin(angle), np.cos(angle)
+        direction, angles = tracker.update(turn, 2.1)
+        self.assertEqual(direction, "RIGHT")
+        self.assertGreater(angles[0], 8)
+        tracker.update(None, 2.2)
+        self.assertEqual(tracker.direction, "NO FACE")
+        self.assertEqual(tracker.update(np.eye(4), 2.3)[0], "NEUTRAL")
+        tracker.reset()
+        self.assertIsNone(tracker.neutral)
+        self.assertEqual(tracker.direction, "CALIBRATING")
+
     def test_identity_pose(self):
         np.testing.assert_allclose(get_head_angles(np.eye(4)), [0, 0])
 

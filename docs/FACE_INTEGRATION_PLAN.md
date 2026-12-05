@@ -1,6 +1,37 @@
 # Face and keyboard integration plan
 
-Status: design proposal only. No face/game integration code has been added.
+Status: initial integration implemented. The original design below is retained
+as rationale; the implementation notes here describe the delivered behavior.
+
+## Implementation and verification
+
+- `HeadPoseTracker` in `face_controller.py` reuses calibration, head-angle,
+  smoothing, and direction functions from the existing standalone controller.
+- `face_camera.py` launches a camera-only Python subprocess, avoiding Windows
+  multiprocessing re-import of the VPython renderer. A reader thread replaces
+  one latest-observation slot; there is no growing frame backlog.
+- `runner_input.py` gates gestures on 80 ms direction dwell and 100 ms neutral
+  re-arming, rejects data over 150 ms old, and gives keyboard input a 250 ms
+  priority period. Configuration generations reject pre-recalibration samples.
+- The renderer feeds face and keyboard actions through the same dispatcher,
+  preserving jump/slide effects. Start/pause/retry/mode changes clear gestures.
+- Hybrid is the default. Both camera modes continue gameplay during invalid
+  tracking; face actions are rejected until fresh neutral re-arming. Keyboard
+  backup remains available. Startup/recalibration alone gates readiness, with
+  a 20-second timeout and explicit C retry / K keyboard-only fallback.
+- F cycles modes; C recalibrates/retries; +/- adjusts sensitivity and recalibrates.
+  Q exits with bounded worker cleanup. No OpenCV preview steals browser focus.
+- The local model was downloaded with `setup_face.py`; model weights and the
+  project environment are excluded from Git. Source dependencies are recorded.
+
+60 automated tests passed, including a real subprocess bridge and pose-to-command
+replays at 15/30/60 updates/sec. Real webcam inference reached calibrated NEUTRAL
+and shutdown succeeded. One observation was about 82 ms old; this is not an FPS
+or latency guarantee. Browser rendering and gameplay (obstacles, coins, score,
+game-over, and switching to Hybrid mode) have been visually verified after fixing
+the lazy HTTP backend initialization. The user reports successful integrated camera gameplay after the readiness fix;
+individual physical gesture checks have not been independently recorded. A slower face-specific difficulty preset remains
+future work; existing game physics have not changed.
 
 ## Findings from the current source
 

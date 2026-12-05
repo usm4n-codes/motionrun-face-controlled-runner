@@ -15,6 +15,7 @@ venv/
 *.mp4
 *.avi
 face_landmarker.task
+*.task.download
 
 # Unrelated coursework in this workspace
 assignment/

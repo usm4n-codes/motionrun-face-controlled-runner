@@ -1,7 +1,9 @@
 MotionRun — VPython temple runner
 
-Install: python -m pip install -r requirements-game.txt
+Install: python -m pip install -r requirements.txt
+Model:   python setup_face.py
 Start:   python motion_run.py
+Prepared local environment: .\.venv\Scripts\python.exe motion_run.py
 
 VPython opens a browser window. Keep the Python process running and click
 the 3D scene before using the keyboard. Stop the Python process with Ctrl+C
@@ -17,6 +19,11 @@ Controls (the requested custom mapping):
  SPACE / Enter = start / pause / resume
  M = toggle background music
  N = toggle sound effects
+ F = cycle input modes (Keyboard / Hybrid / Face)
+ C = recalibrate or retry camera
+ + / - = adjust face sensitivity and recalibrate
+ K = keyboard-only fallback
+ Q = quit and release camera/audio
 Release a key before pressing it again for another action.
 
 Tall stone walls: change lane. Low gold barriers: jump. Teal gates: slide.
@@ -55,6 +62,10 @@ Music pauses with the game. Music and effects have separate mute controls.
 No external audio files or downloads are required. If the audio device cannot
 initialize, the HUD shows AUDIO UNAVAILABLE and the game still runs.
 
-The game currently uses keyboard input. Runner.command accepts LEFT, RIGHT,
-UP and DOWN for a future connection to the face controller; that connection
-is not enabled yet.
+Hybrid mode uses keyboard and head gestures together. Look straight and hold
+still for calibration, then turn left/right, look up to jump, or down to slide.
+Return to center between gestures; holding a gesture does not repeat actions.
+Keyboard movement takes priority. Missing camera/model/dependencies do not
+prevent keyboard play. Use --input keyboard to skip the camera entirely.
+Both camera modes keep the game running during tracking loss.
+Startup waits for calibration, with a 20-second timeout and C/K recovery options.

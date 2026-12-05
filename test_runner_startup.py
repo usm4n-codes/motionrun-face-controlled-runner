@@ -1,11 +1,60 @@
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import threading
+import socket
+import urllib.request
+import http.server
+import os
+from unittest.mock import patch
 import unittest
 
-from runner_startup import wait_and_open
+from runner_startup import GameHTTPServer, configure_vpython, restore_http_server, wait_and_open
 
 
 class StartupTests(unittest.TestCase):
+    def test_lazy_backend_keeps_threaded_server_until_first_response(self):
+        original = http.server.HTTPServer
+        with patch.dict(os.environ), patch("runner_startup.threading.Thread"):
+            try:
+                configure_vpython()
+                self.assertIs(http.server.HTTPServer, GameHTTPServer)
+                # Simulate VPython importing the backend after its top-level
+                # module has loaded, rather than during import vpython.
+                captured_server = http.server.HTTPServer
+                restore_http_server()
+                self.assertIs(http.server.HTTPServer, original)
+                self.assertIs(captured_server, GameHTTPServer)
+            finally:
+                restore_http_server()
+
+    def test_idle_browser_socket_does_not_block_game_page(self):
+        accepted = threading.Event()
+
+        class Handler(BaseHTTPRequestHandler):
+            def setup(self):
+                super().setup()
+                accepted.set()
+
+            def do_GET(self):
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b"game assets available")
+
+            def log_message(self, *args):
+                pass
+
+        server = GameHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        idle = socket.create_connection(server.server_address)
+        try:
+            self.assertTrue(accepted.wait(1))
+            client = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            with client.open(f"http://127.0.0.1:{server.server_port}/", timeout=1) as response:
+                self.assertEqual(response.read(), b"game assets available")
+        finally:
+            idle.close()
+            server.shutdown()
+            server.server_close()
+
     def test_browser_opens_only_after_server_answers(self):
         requests = []
 

@@ -1,12 +1,12 @@
 # MotionRun: face controller and VPython runner
 
-A three-lane endless runner built in VPython, alongside a MediaPipe head-motion
-controller. This repository backs up both projects before they are integrated.
+A three-lane endless runner built in VPython with integrated MediaPipe head-motion
+and keyboard controls. The standalone face preview is also retained.
 
-**Current status:** the game uses the keyboard. The face controller runs separately.
-Face-to-game integration is planned, not implemented. See
-[the integration plan](docs/FACE_INTEGRATION_PLAN.md) for the architecture, risks,
-proposed input rules, and validation sequence.
+**Current status:** Hybrid mode enables both inputs by default. Camera capture
+and inference run in a separate process; the game stays playable with the
+keyboard if camera setup fails. See [the integration design](docs/FACE_INTEGRATION_PLAN.md)
+for implementation details and remaining hardware validation.
 
 ## Run the game
 
@@ -17,7 +17,8 @@ wheels also depends on Python version and operating system.
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements-game.txt
+python -m pip install -r requirements.txt
+python setup_face.py
 python motion_run.py
 ```
 
@@ -26,7 +27,7 @@ a fresh `http://127.0.0.1:PORT/` address. Click the scene, then press Space or u
 the Start expedition button. The browser renders the VPython game; its simulation
 and audio run in the local Python process.
 
-| Key | Action | Proposed face equivalent |
+| Key | Action | Face equivalent |
 | --- | --- | --- |
 | W | Jump | Look up |
 | A | One lane left | Turn left |
@@ -36,9 +37,34 @@ and audio run in the local Python process.
 | P | Pause/resume | Keep explicit controls |
 | R | Restart | Keep explicit controls |
 | M / N | Toggle music / effects | Keep explicit controls |
+| F | Cycle Keyboard / Hybrid / Face modes | Explicit control |
+| C | Recalibrate / retry camera | Explicit control |
+| + / - | More / less sensitive (recalibrates) | Explicit control |
+| Q | Quit, releasing camera and audio | Explicit control |
 
 The custom D/S mapping is intentional. Release a movement key before pressing
 it again to issue another action.
+
+Look straight and hold still until calibration finishes, then return to neutral
+briefly before each new gesture. A held gesture causes only one action. Small,
+comfortable head movements are enough. The HUD shows tracking and input mode.
+Keep W/A/D/S available throughout; keyboard input overrides competing face input.
+
+The local environment prepared for this workspace can be launched directly:
+
+```powershell
+.\.venv\Scripts\python.exe motion_run.py
+```
+
+Use `python motion_run.py --input keyboard` to skip the camera, or `--camera 1`
+to select a different webcam. Camera-enabled play waits for calibration and
+fresh neutral observations before allowing Start. Startup is bounded to 20 seconds;
+press C to retry or K for keyboard-only play. Once ready, temporary tracking loss
+or delayed observations disable face actions without pausing the game, restarting
+calibration, or closing the camera. This applies to both Hybrid and Face modes;
+keyboard backup stays enabled. Return to center to re-arm gestures after recovery.
+C explicitly recalibrates/retries and pauses for setup again; SPACE resumes after
+readiness. The camera SDK initializes outside the game thread.
 
 ## Gameplay
 
@@ -60,12 +86,12 @@ python -m pip install -r requirements-face.txt
 python face_controller.py
 ```
 
-Before running, download Google's compatible Face Landmarker task bundle from
-the [official MediaPipe model/setup documentation](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker)
-and place it beside `face_controller.py` as `face_landmarker.task`.
-**The pretrained model binary is not included in this backup:** it was absent
-from the workspace. The controller source is included. Refer to Google's model
-terms and documentation when obtaining the model.
+`python setup_face.py` downloads the model linked by the
+[official MediaPipe documentation](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker),
+validates its bundle and SHA256 checksum, and saves `face_landmarker.task` beside
+the controller. It is installed locally for this workspace and remains excluded
+from Git. Refer to Google's model terms when obtaining the model. No webcam
+frames are saved or uploaded.
 
 The controller opens camera 0 at a requested 640 x 480 resolution and 30 FPS;
 actual capture speed depends on hardware. Look comfortably straight and hold
@@ -88,14 +114,17 @@ does not save or upload webcam frames.
 | `runner_audio.py` | Original synthesized soundtrack and sound effects |
 | `runner_startup.py` | Local HTTP readiness check and browser launch |
 | `face_controller.py` | Standalone camera capture, inference, pose classification |
+| `face_camera.py` | Isolated camera process, latest-state mailbox, cleanup |
+| `runner_input.py` | Gesture timing, stale-data rejection, keyboard priority |
+| `setup_face.py` | Model download with checksum verification |
 | `test_*.py` | Simulation, controller math, audio, startup, visual-lifetime tests |
-| `docs/FACE_INTEGRATION_PLAN.md` | Proposed integration; no implementation yet |
+| `docs/FACE_INTEGRATION_PLAN.md` | Integration design, implemented behavior, limitations |
 
 ## Tests and verification limits
 
 ```powershell
 python -m pip install -r requirements-game.txt
-python -m unittest -v test_runner test_runner_visuals test_runner_audio test_runner_startup test_face_controller
+python -m unittest discover -v
 ```
 
 The automated tests do not require a camera or model file. They cover movement,
@@ -103,15 +132,32 @@ collision timing, coin collection, pause/restart, calibration math, smoothing,
 hidden geometry, mesh reuse, audio generation, and server startup behavior.
 The test for an unavailable server deliberately prints a timeout diagnostic.
 
-At backup time, 36 tests passed. Full visual browser testing and combined
-camera/game latency testing remain outstanding; automated logic tests do not
-establish live FPS or camera accuracy.
+60 tests passed after the readiness fix, including gesture replay at 15/30/60 updates
+per second and real subprocess protocol tests. A real webcam/model check also
+completed calibration, produced NEUTRAL with an observed sample age around 82 ms,
+and shut down cleanly. This single observation is not a latency guarantee. Full
+physical verification of all four directions has not been independently recorded.
+The user reports that integrated camera gameplay now works correctly after the
+readiness fix; this is user-reported validation. Browser
+rendering, starting a run, obstacle movement, coin collection, scoring, game-over,
+and switching into Hybrid mode have now been visually checked. Automated tests
+do not establish live FPS or camera accuracy.
+
+The prepared Windows environment uses Python 3.13.6, MediaPipe 1.3.0,
+OpenCV-contrib 5.1.0, and VPython 7.6.5. The face dependency manifest pins the
+tested camera SDK versions; the model downloader pins its SHA256 checksum.
 
 ## Troubleshooting
 
 - **Browser stays on Loading:** stop the old Python process, close its tab, and
   launch again. Use the newly printed URL. Try Edge/Chrome if the default browser
   cannot connect; each run uses a different port.
+  Startup now uses a threaded HTTP server so idle browser connections cannot
+  block asset loading. Terminal messages distinguish HTTP readiness, browser
+  graphics connection, and scene readiness; HTTP readiness alone is not game
+  readiness. Use one game tab per run.
+  For a manually chosen browser, run `python motion_run.py --no-browser` and open
+  the printed URL once. This avoids duplicate game tabs in different browsers.
 - **`pkg_resources` deprecation warning:** this warning alone is not a crash.
   Inspect any following traceback or server timeout message.
 - **No sound:** check Python computer audio output and M/N controls. The HUD
