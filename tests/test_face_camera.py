@@ -5,7 +5,7 @@ import time
 import unittest
 from unittest.mock import patch
 
-from face_camera import FaceCamera
+from motionrun.face_camera import FaceCamera
 
 
 class CameraBridgeTests(unittest.TestCase):
@@ -50,10 +50,10 @@ for line in sys.stdin:
             popen = subprocess.Popen
 
             def launch(argv, **kwargs):
-                argv[2] = str(script)
+                argv[2:4] = [str(script)]
                 return popen(argv, **kwargs)
 
-            with patch("face_camera.subprocess.Popen", side_effect=launch):
+            with patch("motionrun.face_camera.subprocess.Popen", side_effect=launch):
                 camera.start()
             process = camera.process
             try:

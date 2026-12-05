@@ -4,7 +4,7 @@ import wave
 from unittest.mock import Mock
 from array import array
 
-from runner_audio import Audio, RATE, make_audio
+from motionrun.audio import Audio, RATE, make_audio
 
 
 class AudioTests(unittest.TestCase):

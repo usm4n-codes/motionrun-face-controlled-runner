@@ -17,5 +17,11 @@ venv/
 face_landmarker.task
 *.task.download
 
+# Python package build output
+*.egg-info/
+build/
+dist/
+.tmp/
+
 # Unrelated coursework in this workspace
 assignment/

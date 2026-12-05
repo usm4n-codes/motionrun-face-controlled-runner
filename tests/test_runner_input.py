@@ -2,9 +2,9 @@ import math
 import unittest
 import numpy as np
 
-from face_controller import HeadPoseTracker
-from runner_input import CameraReadiness, FaceSample, GestureGate, InputRouter
-from runner_logic import Runner
+from motionrun.face_controller import HeadPoseTracker
+from motionrun.input_router import CameraReadiness, FaceSample, GestureGate, InputRouter
+from motionrun.logic import Runner
 
 
 class GestureTests(unittest.TestCase):

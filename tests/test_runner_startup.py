@@ -7,13 +7,13 @@ import os
 from unittest.mock import patch
 import unittest
 
-from runner_startup import GameHTTPServer, configure_vpython, restore_http_server, wait_and_open
+from motionrun.startup import GameHTTPServer, configure_vpython, restore_http_server, wait_and_open
 
 
 class StartupTests(unittest.TestCase):
     def test_lazy_backend_keeps_threaded_server_until_first_response(self):
         original = http.server.HTTPServer
-        with patch.dict(os.environ), patch("runner_startup.threading.Thread"):
+        with patch.dict(os.environ), patch("motionrun.startup.threading.Thread"):
             try:
                 configure_vpython()
                 self.assertIs(http.server.HTTPServer, GameHTTPServer)

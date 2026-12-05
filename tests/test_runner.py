@@ -1,6 +1,6 @@
 import unittest
 
-from runner_logic import KEY_ACTIONS, Coin, Obstacle, Runner
+from motionrun.logic import KEY_ACTIONS, Coin, Obstacle, Runner
 
 
 class RunnerTests(unittest.TestCase):

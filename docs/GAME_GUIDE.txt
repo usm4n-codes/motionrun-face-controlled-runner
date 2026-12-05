@@ -1,4 +1,4 @@
-MotionRun — VPython temple runner
+MotionRun â€” VPython temple runner
 
 Install: python -m pip install -r requirements.txt
 Model:   python setup_face.py
@@ -69,3 +69,8 @@ Keyboard movement takes priority. Missing camera/model/dependencies do not
 prevent keyboard play. Use --input keyboard to skip the camera entirely.
 Both camera modes keep the game running during tracking loss.
 Startup waits for calibration, with a 20-second timeout and C/K recovery options.
+
+Source code: src/motionrun/
+Tests: tests/
+Local model: assets/models/face_landmarker.task (not included in Git)
+Architecture: docs/ARCHITECTURE.md

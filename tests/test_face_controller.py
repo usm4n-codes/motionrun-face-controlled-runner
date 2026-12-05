@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from face_controller import (
+from motionrun.face_controller import (
     HeadPoseTracker, NeutralCalibration, detect_direction, get_head_angles,
     relative_angles, smooth_angles,
 )

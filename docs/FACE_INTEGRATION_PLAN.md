@@ -3,6 +3,15 @@
 Status: initial integration implemented. The original design below is retained
 as rationale; the implementation notes here describe the delivered behavior.
 
+## Current source layout
+
+Implementation now lives in `src/motionrun/`: `logic.py`, `visuals.py`,
+`audio.py`, `startup.py`, `input_router.py`, `face_controller.py`,
+`face_camera.py`, `model_setup.py`, and `game.py`. The root Python files are
+compatibility launchers. Tests live in `tests/`, dependencies in `requirements/`,
+and the local ignored model in `assets/models/`. Older names below describe
+historical design; see [ARCHITECTURE.md](ARCHITECTURE.md) for current paths.
+
 ## Implementation and verification
 
 - `HeadPoseTracker` in `face_controller.py` reuses calibration, head-angle,

@@ -8,13 +8,14 @@ import sys
 import threading
 import time
 
-from runner_input import FaceSample
+from .input_router import FaceSample
+from .paths import MODEL_PATH
 
 
 class FaceCamera:
     def __init__(self, camera_index=0, model_path=None):
         self.camera_index = camera_index
-        self.model_path = Path(model_path) if model_path else Path(__file__).with_name("face_landmarker.task")
+        self.model_path = Path(model_path) if model_path else MODEL_PATH
         self.generation = 0
         self.sensitivity = 1.0
         self.process = None
@@ -36,9 +37,10 @@ class FaceCamera:
             return
         try:
             self.process = subprocess.Popen(
-                [sys.executable, "-u", str(Path(__file__).resolve()), "--worker",
+                [sys.executable, "-u", "-m", "motionrun.face_camera", "--worker",
                  "--camera", str(self.camera_index), "--model", str(self.model_path.resolve()),
                  "--generation", str(self.generation), "--sensitivity", str(self.sensitivity)],
+                cwd=str(Path(__file__).resolve().parents[1]),
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8", errors="replace",
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         except OSError as exc:
@@ -146,7 +148,7 @@ def camera_worker(args):
         # Do not pay its initialization cost in the camera subprocess.
         sys.modules["tensorflow"] = None
         import mediapipe as mp
-        from face_controller import (CAMERA_HEIGHT, CAMERA_WIDTH, HeadPoseTracker,
+        from .face_controller import (CAMERA_HEIGHT, CAMERA_WIDTH, HeadPoseTracker,
                                      create_detector_options)
         options = create_detector_options(mp)
         options.base_options.model_asset_path = args.model
@@ -190,7 +192,7 @@ def camera_worker(args):
                 message += f" capture {(captured-read_started)*1000:.0f}ms inference {(time.monotonic()-captured)*1000:.0f}ms"
                 emit(direction, captured, message, *angles)
     except Exception as exc:
-        emit("ERROR", message=f"{exc}. Install requirements-face.txt / run setup_face.py; keyboard available.")
+        emit("ERROR", message=f"{exc}. Install requirements/face.txt / run setup_face.py; keyboard available.")
     finally:
         if cap is not None:
             cap.release()

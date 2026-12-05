@@ -1,8 +1,8 @@
 from types import SimpleNamespace
 import unittest
 
-from runner_logic import Coin, Obstacle
-from runner_visuals import VisualPool, create_obstacle, set_changed
+from motionrun.logic import Coin, Obstacle
+from motionrun.visuals import VisualPool, create_obstacle, set_changed
 
 
 class Vec:

@@ -1,2 +1,2 @@
--r requirements-game.txt
--r requirements-face.txt
+-r requirements/game.txt
+-r requirements/face.txt
