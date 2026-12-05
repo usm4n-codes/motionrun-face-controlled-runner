@@ -1,0 +1,20 @@
+# Python caches and local environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Local configuration, credentials, and camera recordings
+.env
+.env.*
+.aws/
+.codex/
+.agents/
+*.log
+*.mp4
+*.avi
+face_landmarker.task
+
+# Unrelated coursework in this workspace
+assignment/
